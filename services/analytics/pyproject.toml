@@ -1,0 +1,10 @@
+[project]
+name = "medicore-analytics"
+version = "1.0.0"
+description = "MediCore clinical data processing and analytics service"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"

@@ -1,0 +1,1 @@
+"""MediCore analytics service package."""
