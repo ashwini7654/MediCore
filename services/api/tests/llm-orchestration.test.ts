@@ -34,11 +34,12 @@ describe("LLM orchestration layer", () => {
       .set(doctor);
     expect(promptsRes.status).toBe(200);
     expect(
-      promptsRes.body.data.some(
+      promptsRes.body.data.prompts.some(
         (p: { key: string; version: string }) =>
           p.key === "clinical_summary" && p.version === "1.0.0"
       )
     ).toBe(true);
+    expect(Array.isArray(promptsRes.body.data.allowedTools)).toBe(true);
 
     const sensitivePhrase = "SYNTHETIC_PATIENT_SECRET_MARKER";
     const completeRes = await request(app)

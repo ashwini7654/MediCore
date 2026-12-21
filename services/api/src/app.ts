@@ -8,7 +8,7 @@ import express, {
 import helmet from "helmet";
 import { loadEnv, type ApiEnv } from "./config/env.js";
 import { AuditLog } from "./core/audit.js";
-import { requireActor, requireRoles } from "./core/auth.js";
+import { createRequireActor, requireRoles } from "./core/auth.js";
 import { ApiError } from "./core/errors.js";
 import { parsePagination, sendList } from "./core/http.js";
 import { createSeedStore, type HospitalStore } from "./core/store.js";
@@ -23,6 +23,12 @@ import { createLabsRouter } from "./modules/labs.js";
 import { createPatientsRouter } from "./modules/patients.js";
 import { createPrescriptionsRouter } from "./modules/prescriptions.js";
 import { createSchedulesRouter } from "./modules/schedules.js";
+import {
+  ApprovalService,
+  SlidingWindowRateLimiter,
+} from "./security/ai-guardrails.js";
+import { createAuthRouter } from "./security/auth-routes.js";
+import { TokenService } from "./security/tokens.js";
 
 const REQUEST_ID_HEADER = "x-request-id";
 
@@ -37,6 +43,8 @@ function resolveRequestId(req: Request): string {
 export interface CreateAppOptions {
   store?: HospitalStore;
   audit?: AuditLog;
+  tokens?: TokenService;
+  approvals?: ApprovalService;
   llmProvider?: LlmProvider;
   llmBaseBackoffMs?: number;
 }
@@ -48,6 +56,24 @@ export function createApp(
   const app = express();
   const store = options.store ?? createSeedStore();
   const audit = options.audit ?? new AuditLog();
+  const tokens =
+    options.tokens ??
+    new TokenService({
+      accessSecret: env.JWT_ACCESS_SECRET,
+      refreshSecret: env.JWT_REFRESH_SECRET,
+      accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
+      refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS,
+    });
+  const approvals = options.approvals ?? new ApprovalService();
+  const rateLimiter = new SlidingWindowRateLimiter(
+    env.AI_RATE_LIMIT_MAX,
+    env.AI_RATE_LIMIT_WINDOW_MS
+  );
+  const requireActor = createRequireActor({
+    tokens,
+    allowLegacyHeaders: env.ALLOW_LEGACY_ACTOR_HEADERS,
+  });
+
   const orchestrator = new LlmOrchestrator({
     env,
     store,
@@ -107,6 +133,7 @@ export function createApp(
   });
 
   const api = express.Router();
+  api.use("/auth", createAuthRouter(tokens, audit, requireActor));
   api.use("/patients", requireActor, createPatientsRouter(store, audit));
   api.use("/schedules", requireActor, createSchedulesRouter(store, audit));
   api.use("/appointments", requireActor, createAppointmentsRouter(store, audit));
@@ -115,7 +142,11 @@ export function createApp(
   api.use("/labs", requireActor, createLabsRouter(store, audit));
   api.use("/billing", requireActor, createBillingRouter(store, audit));
   api.use("/consents", requireActor, createConsentsRouter(store, audit));
-  api.use("/assistant", requireActor, createAssistantRouter(store, orchestrator));
+  api.use(
+    "/assistant",
+    requireActor,
+    createAssistantRouter(store, orchestrator, audit, rateLimiter, approvals)
+  );
   api.get(
     "/audit",
     requireActor,
