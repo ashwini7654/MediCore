@@ -28,7 +28,11 @@ def test_ready_endpoint_returns_ready() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ready"
-    assert payload["checks"] == {"process": "ok"}
+    assert payload["checks"] == {
+        "process": "ok",
+        "analytics_store": "ok",
+        "retriever": "ok",
+    }
 
 
 def test_status_endpoint_propagates_request_id() -> None:

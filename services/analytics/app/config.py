@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for the MediCore analytics service."""
+    """Runtime configuration for the MediCore analytics and retrieval service."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -16,6 +16,17 @@ class Settings(BaseSettings):
     analytics_port: int = 8000
     analytics_log_level: str = "info"
     analytics_cors_origins: str = "http://localhost:3000,http://localhost:4000"
+
+    ai_enabled: bool = True
+    ai_provider: str = "mock"
+    ai_model: str = "medicore-mock-v1"
+    ai_fallback_model: str = "extractive-evidence-v1"
+    ai_timeout_seconds: float = 5.0
+    ai_max_retries: int = 2
+    ai_max_concurrency: int = 4
+
+    rate_limit_max_requests: int = 30
+    rate_limit_window_seconds: int = 60
 
     @property
     def cors_origins_list(self) -> list[str]:
