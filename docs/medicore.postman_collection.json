@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "MediCore API Collection",
+    "description": "Synthetic-data Postman collection for MediCore Core API and Analytics service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "analyticsUrl", "value": "http://localhost:8000" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (Synthetic Doctor)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"elena.carter@medicore.local\",\n  \"password\": \"replace_with_local_password\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patients & Scheduling",
+      "item": [
+        {
+          "name": "List Patients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patients?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Book Appointment (Idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"PAT-1001\",\n  \"doctorId\": \"DOC-3002\",\n  \"department\": \"Internal Medicine\",\n  \"startTime\": \"2026-12-27T10:00:00.000Z\",\n  \"endTime\": \"2026-12-27T10:30:00.000Z\",\n  \"timeZone\": \"UTC\",\n  \"reason\": \"Routine follow-up\",\n  \"idempotencyKey\": \"postman-book-01\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workflows/appointments/book"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clinical, Labs & Billing",
+      "item": [
+        {
+          "name": "List Encounters",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/encounters"
+          }
+        },
+        {
+          "name": "List Lab Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/labs"
+          }
+        },
+        {
+          "name": "List Invoices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/billing/invoices"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FHIR & MCP Tools",
+      "item": [
+        {
+          "name": "Export Patient FHIR Bundle",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/interop/fhir/Patient/PAT-1001/bundle"
+          }
+        },
+        {
+          "name": "List Scoped MCP Tools",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/interop/mcp/tools"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assistant & Analytics",
+      "item": [
+        {
+          "name": "Assistant Completion",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"promptKey\": \"clinical_summary\",\n  \"promptVersion\": \"1.0.0\",\n  \"contextSummary\": \"Outpatient follow-up readings stable; continue plan.\",\n  \"maxTokens\": 256\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/assistant/complete"
+          }
+        },
+        {
+          "name": "Grounded Retrieval Query",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Actor-Role", "value": "doctor" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"patient check-in consent policy\",\n  \"top_k\": 3\n}"
+            },
+            "url": "{{analyticsUrl}}/api/v1/retrieval/query"
+          }
+        }
+      ]
+    }
+  ]
+}
