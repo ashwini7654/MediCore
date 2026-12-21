@@ -1,0 +1,491 @@
+openapi: 3.1.0
+info:
+  title: MediCore Hospital & Clinical Operations API
+  version: 1.0.0
+  description: >
+    REST API contract for MediCore covering authentication, patient care
+    workflows, laboratory and billing modules, consent management, FHIR R4
+    exchange, sandbox notifications, MCP-compatible tools, and AI orchestration.
+    All examples use synthetic placeholder data only.
+servers:
+  - url: http://localhost:4000
+    description: Local Core API
+  - url: http://localhost:8000
+    description: Local Analytics & Retrieval Service
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+  - name: Auth
+  - name: Patients
+  - name: Schedules
+  - name: Appointments
+  - name: Encounters
+  - name: Prescriptions
+  - name: Laboratory
+  - name: Billing
+  - name: Consents
+  - name: Interoperability
+  - name: Assistant
+  - name: Analytics
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestIdHeader:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 128
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+    PatientCreate:
+      type: object
+      required: [mrn, fullName, dateOfBirth, phone, primaryDoctorId, department]
+      properties:
+        mrn:
+          type: string
+          example: MRN-40900
+        fullName:
+          type: string
+          example: Maya Patel
+        dateOfBirth:
+          type: string
+          format: date
+          example: "1989-04-12"
+        phone:
+          type: string
+          example: "+1-555-0102"
+        primaryDoctorId:
+          type: string
+          example: DOC-3001
+        department:
+          type: string
+          example: Cardiology
+    AppointmentBook:
+      type: object
+      required: [patientId, doctorId, department, startTime, endTime, reason]
+      properties:
+        patientId:
+          type: string
+          example: PAT-1001
+        doctorId:
+          type: string
+          example: DOC-3001
+        department:
+          type: string
+          example: Cardiology
+        startTime:
+          type: string
+          format: date-time
+          example: "2026-12-23T10:00:00.000Z"
+        endTime:
+          type: string
+          format: date-time
+          example: "2026-12-23T10:30:00.000Z"
+        timeZone:
+          type: string
+          default: UTC
+          example: UTC
+        reason:
+          type: string
+          example: Follow-up visit
+        idempotencyKey:
+          type: string
+          example: idem-book-101
+    LlmCompleteRequest:
+      type: object
+      required: [promptKey, contextSummary]
+      properties:
+        promptKey:
+          type: string
+          example: clinical_summary
+        promptVersion:
+          type: string
+          example: "1.0.0"
+        contextSummary:
+          type: string
+          example: Follow-up readings remained stable during outpatient visit.
+        maxTokens:
+          type: integer
+          minimum: 32
+          maximum: 512
+          example: 256
+  responses:
+    BadRequest:
+      description: Validation or policy error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Insufficient role permissions, IDOR denial, or revoked consent
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: Resource overlap, invalid transition, or approval required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimited:
+      description: Per-actor request rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    BadGateway:
+      description: Upstream provider, FHIR exchange, or notification error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+paths:
+  /health:
+    get:
+      tags: [System]
+      security: []
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service is running
+  /ready:
+    get:
+      tags: [System]
+      security: []
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Dependencies ready
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Authenticate and issue JWT access and refresh token pair
+      responses:
+        "200":
+          description: Token pair issued
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotate refresh token (replay revokes token family)
+      responses:
+        "200":
+          description: New token pair issued
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current access token JTI and refresh family
+      responses:
+        "200":
+          description: Session revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/patients:
+    get:
+      tags: [Patients]
+      summary: List authorized patients (role and consent scoped)
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Paginated patient list
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Patients]
+      summary: Register a synthetic patient (receptionist, admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientCreate"
+      responses:
+        "201":
+          description: Patient registered
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/schedules:
+    get:
+      tags: [Schedules]
+      summary: List provider availability blocks
+      responses:
+        "200":
+          description: Paginated schedule blocks
+    post:
+      tags: [Schedules]
+      summary: Publish non-overlapping provider schedule
+      responses:
+        "201":
+          description: Schedule created
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/appointments:
+    get:
+      tags: [Appointments]
+      summary: List role-scoped appointments
+      responses:
+        "200":
+          description: Paginated appointments
+  /api/v1/workflows/appointments/book:
+    post:
+      tags: [Appointments]
+      summary: Concurrency-safe, timezone-aware, idempotent booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppointmentBook"
+      responses:
+        "201":
+          description: Appointment created
+        "200":
+          description: Idempotent replay returned existing booking
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/encounters:
+    get:
+      tags: [Encounters]
+      summary: List authorized encounters (doctor, nurse, patient own signed)
+      responses:
+        "200":
+          description: Paginated encounters
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Encounters]
+      summary: Create open clinical encounter (doctor, active consent required)
+      responses:
+        "201":
+          description: Encounter created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/prescriptions:
+    get:
+      tags: [Prescriptions]
+      summary: List authorized prescriptions
+      responses:
+        "200":
+          description: Paginated prescriptions
+    post:
+      tags: [Prescriptions]
+      summary: Issue prescription (doctor, active consent required)
+      responses:
+        "201":
+          description: Prescription created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/labs:
+    get:
+      tags: [Laboratory]
+      summary: List authorized laboratory orders and results
+      responses:
+        "200":
+          description: Paginated laboratory orders
+    post:
+      tags: [Laboratory]
+      summary: Create laboratory order (doctor)
+      responses:
+        "201":
+          description: Lab order created
+  /api/v1/labs/{id}/result:
+    patch:
+      tags: [Laboratory]
+      summary: Update laboratory specimen status or finalized result (lab_technician)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Result updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/billing/invoices:
+    get:
+      tags: [Billing]
+      summary: List invoices (billing_officer, admin, patient own)
+      responses:
+        "200":
+          description: Paginated invoices
+    post:
+      tags: [Billing]
+      summary: Create invoice (billing_officer, admin)
+      responses:
+        "201":
+          description: Invoice created
+  /api/v1/consents/{patientId}:
+    put:
+      tags: [Consents]
+      summary: Update patient consent status and scopes (patient own, admin)
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Consent updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/interop/fhir/Patient/{id}/bundle:
+    get:
+      tags: [Interoperability]
+      summary: Export schema-valid FHIR R4 Bundle for authorized patient
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: FHIR R4 collection Bundle
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/interop/fhir/resources:
+    post:
+      tags: [Interoperability]
+      summary: Validate and idempotently import synthetic FHIR resource
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      responses:
+        "201":
+          description: FHIR resource imported
+        "200":
+          description: Idempotent replay
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /api/v1/interop/mcp/tools:
+    get:
+      tags: [Interoperability]
+      summary: List role-filtered MCP tool manifest and JSON schemas
+      responses:
+        "200":
+          description: Tool descriptors
+  /api/v1/interop/mcp/tools/{toolName}/invoke:
+    post:
+      tags: [Interoperability]
+      summary: Invoke validated MCP tool (write tools require explicit approval)
+      parameters:
+        - name: toolName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tool invocation succeeded
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/assistant/complete:
+    post:
+      tags: [Assistant]
+      summary: Execute versioned prompt template with safety guardrails and redaction
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LlmCompleteRequest"
+      responses:
+        "200":
+          description: Validated structured assistant output
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /api/v1/analytics/appointments/utilization:
+    get:
+      tags: [Analytics]
+      summary: Operational appointment utilization metrics
+      responses:
+        "200":
+          description: Utilization aggregates
+  /api/v1/retrieval/query:
+    post:
+      tags: [Analytics]
+      summary: Grounded retrieval Q&A with evidence metadata and fallback
+      responses:
+        "200":
+          description: Grounded or degraded fallback response
+        "429":
+          $ref: "#/components/responses/RateLimited"
