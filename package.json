@@ -1,0 +1,27 @@
+{
+  "name": "medicore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MediCore hospital, appointment, and patient care management platform",
+  "workspaces": [
+    "apps/*",
+    "services/api"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@medicore/web",
+    "dev:api": "npm run dev --workspace=@medicore/api",
+    "build": "npm run build --workspace=@medicore/api && npm run build --workspace=@medicore/web",
+    "build:web": "npm run build --workspace=@medicore/web",
+    "build:api": "npm run build --workspace=@medicore/api",
+    "typecheck": "npm run typecheck --workspace=@medicore/api && npm run typecheck --workspace=@medicore/web",
+    "lint": "npm run lint --workspace=@medicore/web",
+    "test:web": "npm run test --workspace=@medicore/web",
+    "test:api": "npm run test --workspace=@medicore/api",
+    "test:js": "npm run test:api && npm run test:web",
+    "eval:ai": "node ai/evals/run_eval.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

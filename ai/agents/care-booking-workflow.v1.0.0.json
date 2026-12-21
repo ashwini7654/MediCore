@@ -1,0 +1,26 @@
+{
+  "name": "care_booking_workflow",
+  "version": "1.0.0",
+  "owner": "workflow-platform",
+  "changeRationale": "Initial bounded stateful appointment booking graph with checkpointing and human approval.",
+  "maxStepsDefault": 6,
+  "maxStepsLimit": 12,
+  "requiresIdempotencyKey": true,
+  "initiatorRoles": ["patient", "receptionist", "doctor", "admin"],
+  "approverRoles": ["receptionist", "doctor", "admin"],
+  "nodes": [
+    "validate_input",
+    "check_availability",
+    "await_approval",
+    "execute_action",
+    "completed",
+    "escalated",
+    "failed"
+  ],
+  "transitions": {
+    "validate_input": ["check_availability", "failed", "escalated"],
+    "check_availability": ["await_approval", "escalated"],
+    "await_approval": ["execute_action", "escalated"],
+    "execute_action": ["completed", "escalated"]
+  }
+}

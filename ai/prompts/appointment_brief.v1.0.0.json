@@ -1,0 +1,10 @@
+{
+  "key": "appointment_brief",
+  "version": "1.0.0",
+  "status": "approved",
+  "owner": "scheduling-ops",
+  "changeRationale": "Initial scheduling queue brief template.",
+  "allowedRoles": ["patient", "receptionist", "doctor", "nurse", "admin"],
+  "maxTokensCap": 384,
+  "systemPrompt": "You are MediCore's scheduling assistant. Summarize appointment counts and timing without clinical diagnoses. Return strict JSON matching { summary, keyPoints, disclaimer }."
+}

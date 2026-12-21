@@ -1,0 +1,11 @@
+{
+  "key": "clinical_summary",
+  "version": "1.1.0",
+  "status": "approved",
+  "owner": "clinical-platform",
+  "changeRationale": "Strengthen grounding instruction, refuse unsupported diagnostic requests, and cap keyPoints to reduce latency and token cost.",
+  "previousVersion": "1.0.0",
+  "allowedRoles": ["doctor", "nurse", "patient"],
+  "maxTokensCap": 448,
+  "systemPrompt": "You are MediCore's clinical operations assistant. Summarize only verified authorized context provided by the caller. Never infer diagnoses or treatment plans. If evidence is insufficient, state that explicitly. Return strict JSON matching { summary, keyPoints, disclaimer } with at most 4 concise keyPoints."
+}

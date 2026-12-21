@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Target deployment environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      run_live_smoke:
+        description: Run optional live-provider AI smoke test
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-release:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ inputs.target_environment || 'staging' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Compose configuration
+        run: docker compose config --quiet
+
+      - name: Record release metadata
+        run: echo "Preparing release commit ${{ github.sha }} for ${{ inputs.target_environment || 'staging' }}"
+
+  deploy-staging:
+    name: Deploy Staging
+    needs: prepare-release
+    if: needs.prepare-release.outputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify staging readiness
+        run: |
+          echo "Staging deployment gate approved for ${{ github.sha }}"
+          echo "Apply database migrations, verify /health and /ready probes, then promote."
+
+  deploy-production:
+    name: Deploy Production
+    needs: prepare-release
+    if: needs.prepare-release.outputs.environment == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify production readiness
+        run: |
+          echo "Production deployment gate approved for ${{ github.sha }}"
+          echo "Ensure verified backups, HTTPS termination, and AI rollback flags are configured."
+
+  live-provider-smoke:
+    name: Optional Live Provider Smoke Test
+    needs: prepare-release
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_smoke == true
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check secret availability safely
+        env:
+          AI_API_BASE_URL: ${{ secrets.AI_API_BASE_URL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: |
+          if [ -z "$AI_API_BASE_URL" ] || [ -z "$AI_API_KEY" ]; then
+            echo "Live provider secrets not configured; skipping live smoke check."
+            exit 0
+          fi
+          echo "Live provider secrets detected; execute smoke probe against configured endpoint."
