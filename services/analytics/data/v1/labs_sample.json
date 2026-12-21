@@ -1,0 +1,62 @@
+[
+  {
+    "order_id": "LAB-901",
+    "patient_ref": "PAT-1001",
+    "test_name": "potassium",
+    "value": 4.2,
+    "unit": "mmol/L",
+    "reference_low": 3.5,
+    "reference_high": 5.1,
+    "status": "final",
+    "ordered_at": "2026-12-08T14:00:00Z",
+    "resulted_at": "2026-12-08T15:30:00Z"
+  },
+  {
+    "order_id": "LAB-902",
+    "patient_ref": "PAT-1002",
+    "test_name": "hba1c",
+    "value": 5.4,
+    "unit": "%",
+    "reference_low": 4.0,
+    "reference_high": 5.6,
+    "status": "final",
+    "ordered_at": "2026-12-09T08:00:00Z",
+    "resulted_at": "2026-12-09T10:00:00Z"
+  },
+  {
+    "order_id": "LAB-903",
+    "patient_ref": "PAT-1003",
+    "test_name": "glucose",
+    "value": 98.0,
+    "unit": "mg/dL",
+    "reference_low": 70.0,
+    "reference_high": 99.0,
+    "status": "final",
+    "ordered_at": "2026-12-10T09:00:00Z",
+    "resulted_at": "2026-12-10T10:15:00Z"
+  },
+  {
+    "order_id": "LAB-904",
+    "patient_ref": "PAT-1001",
+    "test_name": "potassium",
+    "value": 4.0,
+    "unit": "invalid_unit",
+    "reference_low": 3.5,
+    "reference_high": 5.1,
+    "status": "final",
+    "ordered_at": "2026-12-11T09:00:00Z",
+    "resulted_at": "2026-12-11T09:45:00Z"
+  },
+  {
+    "order_id": "LAB-905",
+    "patient_ref": "PAT-1002",
+    "test_name": "hemoglobin",
+    "value": 13.8,
+    "unit": "g/dL",
+    "reference_low": 16.0,
+    "reference_high": 12.0,
+    "status": "final",
+    "ordered_at": "2026-12-12T08:00:00Z",
+    "resulted_at": "2026-12-12T09:00:00Z"
+  }
+]
