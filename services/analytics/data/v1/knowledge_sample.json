@@ -1,0 +1,38 @@
+[
+  {
+    "event_id": "EVT-101",
+    "tenant_id": "tenant-default",
+    "source_type": "policy",
+    "source_id": "POL-01",
+    "title": "Outpatient Check-In Policy",
+    "allowed_roles": ["receptionist", "doctor", "nurse", "admin"],
+    "content": "Patients should arrive 15 minutes prior to their scheduled appointment time. Front desk staff verify identity and active consent before updating status to checked in."
+  },
+  {
+    "event_id": "EVT-102",
+    "tenant_id": "tenant-default",
+    "source_type": "lab_guidance",
+    "source_id": "LAB-GUIDE-01",
+    "title": "Specimen Labeling Standard",
+    "allowed_roles": ["lab_technician", "nurse", "doctor"],
+    "content": "All laboratory specimens require barcode labeling at collection time with order identifier, collection timestamp in UTC, and validated analyte unit metadata prior to processing."
+  },
+  {
+    "event_id": "EVT-102",
+    "tenant_id": "tenant-default",
+    "source_type": "lab_guidance",
+    "source_id": "LAB-GUIDE-01",
+    "title": "Specimen Labeling Standard",
+    "allowed_roles": ["lab_technician", "nurse", "doctor"],
+    "content": "All laboratory specimens require barcode labeling at collection time with order identifier, collection timestamp in UTC, and validated analyte unit metadata prior to processing."
+  },
+  {
+    "event_id": "EVT-103",
+    "tenant_id": "tenant-default",
+    "source_type": "policy",
+    "source_id": "POL-EMPTY",
+    "title": "Empty Draft",
+    "allowed_roles": ["admin"],
+    "content": "   "
+  }
+]
