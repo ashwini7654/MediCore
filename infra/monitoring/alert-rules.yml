@@ -1,0 +1,70 @@
+groups:
+  - name: medicore_service_health
+    rules:
+      - alert: HighApiErrorRate
+        expr: rate(medicore_http_errors_total[5m]) / clamp_min(rate(medicore_http_requests_total[5m]), 1) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MediCore API error rate above 2%"
+          description: "Investigate structured logs by X-Request-Id correlation ID."
+
+      - alert: HighApiLatencyP95
+        expr: medicore_http_latency_ms_p95 > 1200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MediCore API p95 latency exceeded 1200ms"
+
+  - name: medicore_ai_observability
+    rules:
+      - alert: AiFallbackRateSpike
+        expr: rate(medicore_ai_fallbacks_total[5m]) / clamp_min(rate(medicore_ai_requests_total[5m]), 1) > 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI fallback frequency above 10%"
+          description: "Verify upstream model provider health; core workflows remain available."
+
+      - alert: AiLatencyBudgetExceeded
+        expr: medicore_ai_latency_ms_p95 > 5000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI latency exceeded 5s budget"
+
+      - alert: AiTokenCostSpike
+        expr: increase(medicore_ai_tokens_total[1h]) > 250000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hourly AI token usage exceeded cost budget threshold"
+
+      - alert: RetrievalLowConfidenceRate
+        expr: medicore_retrieval_low_confidence_ratio > 0.25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Grounded retrieval confidence dropped below threshold"
+
+      - alert: ToolCallFailureSpike
+        expr: rate(medicore_mcp_tool_failures_total[5m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP tool failures rising; inspect authorization and schema metrics"
+
+      - alert: WorkerQueueDepthHigh
+        expr: medicore_worker_queue_depth > 100
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Background worker queue backlog exceeds 100 jobs"
