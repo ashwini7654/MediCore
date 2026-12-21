@@ -7,6 +7,22 @@ import express, {
 } from "express";
 import helmet from "helmet";
 import { loadEnv, type ApiEnv } from "./config/env.js";
+import { AuditLog } from "./core/audit.js";
+import { requireActor, requireRoles } from "./core/auth.js";
+import { ApiError } from "./core/errors.js";
+import { parsePagination, sendList } from "./core/http.js";
+import { createSeedStore, type HospitalStore } from "./core/store.js";
+import { createAssistantRouter } from "./llm/routes.js";
+import { LlmOrchestrator } from "./llm/service.js";
+import type { LlmProvider } from "./llm/types.js";
+import { createAppointmentsRouter } from "./modules/appointments.js";
+import { createBillingRouter } from "./modules/billing.js";
+import { createConsentsRouter } from "./modules/consents.js";
+import { createEncountersRouter } from "./modules/encounters.js";
+import { createLabsRouter } from "./modules/labs.js";
+import { createPatientsRouter } from "./modules/patients.js";
+import { createPrescriptionsRouter } from "./modules/prescriptions.js";
+import { createSchedulesRouter } from "./modules/schedules.js";
 
 const REQUEST_ID_HEADER = "x-request-id";
 
@@ -18,8 +34,28 @@ function resolveRequestId(req: Request): string {
   return crypto.randomUUID();
 }
 
-export function createApp(env: ApiEnv = loadEnv()) {
+export interface CreateAppOptions {
+  store?: HospitalStore;
+  audit?: AuditLog;
+  llmProvider?: LlmProvider;
+  llmBaseBackoffMs?: number;
+}
+
+export function createApp(
+  env: ApiEnv = loadEnv(),
+  options: CreateAppOptions = {}
+) {
   const app = express();
+  const store = options.store ?? createSeedStore();
+  const audit = options.audit ?? new AuditLog();
+  const orchestrator = new LlmOrchestrator({
+    env,
+    store,
+    audit,
+    provider: options.llmProvider,
+    baseBackoffMs: options.llmBaseBackoffMs,
+  });
+
   const allowedOrigins = env.CORS_ORIGIN.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -38,6 +74,7 @@ export function createApp(env: ApiEnv = loadEnv()) {
     const requestId = resolveRequestId(req);
     res.locals.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
+    res.setHeader("X-Correlation-Id", requestId);
     next();
   });
 
@@ -69,6 +106,28 @@ export function createApp(env: ApiEnv = loadEnv()) {
     });
   });
 
+  const api = express.Router();
+  api.use("/patients", requireActor, createPatientsRouter(store, audit));
+  api.use("/schedules", requireActor, createSchedulesRouter(store, audit));
+  api.use("/appointments", requireActor, createAppointmentsRouter(store, audit));
+  api.use("/encounters", requireActor, createEncountersRouter(store, audit));
+  api.use("/prescriptions", requireActor, createPrescriptionsRouter(store, audit));
+  api.use("/labs", requireActor, createLabsRouter(store, audit));
+  api.use("/billing", requireActor, createBillingRouter(store, audit));
+  api.use("/consents", requireActor, createConsentsRouter(store, audit));
+  api.use("/assistant", requireActor, createAssistantRouter(store, orchestrator));
+  api.get(
+    "/audit",
+    requireActor,
+    requireRoles("admin"),
+    (req: Request, res: Response) => {
+      const pagination = parsePagination(req);
+      sendList(res, audit.list(), pagination);
+    }
+  );
+
+  app.use("/api/v1", api);
+
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
       error: {
@@ -81,6 +140,18 @@ export function createApp(env: ApiEnv = loadEnv()) {
 
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      if (err instanceof ApiError) {
+        res.status(err.statusCode).json({
+          error: {
+            code: err.code,
+            message: err.message,
+            ...(err.details !== undefined ? { details: err.details } : {}),
+            requestId: res.locals.requestId,
+          },
+        });
+        return;
+      }
+
       const isMalformedJson =
         err instanceof SyntaxError &&
         typeof err === "object" &&
