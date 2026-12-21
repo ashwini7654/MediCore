@@ -33,6 +33,9 @@ export const notFound = (message = "The requested resource was not found.") =>
 export const conflict = (message: string) =>
   new ApiError(409, "CONFLICT", message);
 
+export const tooManyRequests = (message = "Rate limit exceeded. Try again later.") =>
+  new ApiError(429, "RATE_LIMITED", message);
+
 export const serviceUnavailable = (code: string, message: string) =>
   new ApiError(503, code, message);
 

@@ -3,12 +3,19 @@ import type { ApiEnv } from "../config/env.js";
 import type { AuditLog } from "../core/audit.js";
 import type { ActorContext } from "../core/auth.js";
 import {
+  ApiError,
   badGateway,
   badRequest,
   forbidden,
   notFound,
   serviceUnavailable,
 } from "../core/errors.js";
+import {
+  detectPromptInjection,
+  redactSensitiveData,
+  sanitizeRenderedOutput,
+  sanitizeRetrievedDocumentText,
+} from "../security/ai-guardrails.js";
 import type { HospitalStore } from "../core/store.js";
 import { resolvePromptTemplate } from "./prompts.js";
 import { MockLlmProvider } from "./providers/mock-provider.js";
@@ -103,6 +110,27 @@ export class LlmOrchestrator {
       throw forbidden("Role is not authorized to execute this prompt template.");
     }
 
+    if (detectPromptInjection(rawInput.contextSummary)) {
+      this.audit.record({
+        requestId: correlationId,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        action: "EXECUTE_LLM_PROMPT",
+        resourceType: "prompt_template",
+        resourceId: `${template.key}@${template.version}`,
+        outcome: "denied",
+        reason: "prompt_injection_detected",
+      });
+      throw new ApiError(
+        400,
+        "AI_POLICY_VIOLATION",
+        "Request was blocked by assistant safety policies."
+      );
+    }
+
+    const sanitizedDoc = sanitizeRetrievedDocumentText(rawInput.contextSummary);
+    const minimizedPrompt = redactSensitiveData(sanitizedDoc.sanitized);
+
     const tokenLimit = Math.min(
       this.env.AI_MAX_TOKENS,
       template.maxTokensCap
@@ -143,7 +171,7 @@ export class LlmOrchestrator {
       try {
         const result = await this.provider.complete({
           systemPrompt: template.systemPrompt,
-          userPrompt: rawInput.contextSummary,
+          userPrompt: minimizedPrompt,
           model: this.env.AI_MODEL,
           maxTokens: effectiveMaxTokens,
           timeoutMs: this.env.AI_TIMEOUT_MS,
@@ -205,7 +233,12 @@ export class LlmOrchestrator {
             promptTokens: result.promptTokens,
             completionTokens: result.completionTokens,
           },
-          output: structured.data,
+          redactedInput: minimizedPrompt !== rawInput.contextSummary,
+          output: {
+            summary: sanitizeRenderedOutput(structured.data.summary),
+            keyPoints: structured.data.keyPoints.map(sanitizeRenderedOutput),
+            disclaimer: sanitizeRenderedOutput(structured.data.disclaimer),
+          },
         };
       } catch (err) {
         const providerErr =
