@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "owner": "platform-ops",
+  "changeRationale": "Separate non-secret AI runtime configuration per environment.",
+  "environments": {
+    "local": {
+      "aiEnabled": true,
+      "provider": "mock",
+      "model": "medicore-mock-v1",
+      "fallbackModel": "extractive-evidence-v1",
+      "embeddingModel": "deterministic-v1",
+      "activePrompts": {
+        "clinical_summary": "1.1.0",
+        "appointment_brief": "1.0.0",
+        "billing_overview": "1.0.0"
+      },
+      "timeoutMs": 5000,
+      "maxRetries": 2
+    },
+    "staging": {
+      "aiEnabled": true,
+      "provider": "openai_compatible",
+      "model": "configured-via-env",
+      "fallbackModel": "extractive-evidence-v1",
+      "embeddingModel": "deterministic-v1",
+      "activePrompts": {
+        "clinical_summary": "1.1.0",
+        "appointment_brief": "1.0.0",
+        "billing_overview": "1.0.0"
+      },
+      "timeoutMs": 15000,
+      "maxRetries": 2
+    },
+    "production": {
+      "aiEnabled": false,
+      "provider": "openai_compatible",
+      "model": "configured-via-env",
+      "fallbackModel": "extractive-evidence-v1",
+      "embeddingModel": "configured-via-env",
+      "activePrompts": {
+        "clinical_summary": "1.1.0",
+        "appointment_brief": "1.0.0",
+        "billing_overview": "1.0.0"
+      },
+      "timeoutMs": 20000,
+      "maxRetries": 2
+    }
+  }
+}

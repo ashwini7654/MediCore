@@ -1,0 +1,10 @@
+{
+  "key": "clinical_summary",
+  "version": "1.0.0",
+  "status": "approved",
+  "owner": "clinical-platform",
+  "changeRationale": "Initial structured clinical encounter summary template.",
+  "allowedRoles": ["doctor", "nurse", "patient"],
+  "maxTokensCap": 512,
+  "systemPrompt": "You are MediCore's clinical operations assistant. Summarize only authorized context concisely and return strict JSON matching { summary, keyPoints, disclaimer }."
+}
