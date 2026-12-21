@@ -17,7 +17,8 @@
     "lint": "npm run lint --workspace=@medicore/web",
     "test:web": "npm run test --workspace=@medicore/web",
     "test:api": "npm run test --workspace=@medicore/api",
-    "test:js": "npm run test:api && npm run test:web"
+    "test:js": "npm run test:api && npm run test:web",
+    "eval:ai": "node ai/evals/run_eval.mjs"
   },
   "engines": {
     "node": ">=20.0.0",

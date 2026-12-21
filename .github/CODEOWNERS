@@ -1,0 +1,32 @@
+# Default repository owner
+* @ashwini7654
+
+# Core clinical APIs and workflow engine
+/services/api/src/modules/ @ashwini7654
+/services/api/src/workflows/ @ashwini7654
+/services/api/src/interop/ @ashwini7654
+
+# Database schema, migrations, and retrieval isolation
+/services/api/src/db/ @ashwini7654
+/docs/database.md @ashwini7654
+
+# Authentication, RBAC, consent, and security guardrails
+/services/api/src/security/ @ashwini7654
+/services/api/src/core/auth.ts @ashwini7654
+/services/api/src/core/audit.ts @ashwini7654
+/docs/security.md @ashwini7654
+
+# Infrastructure and containerization
+/docker-compose.yml @ashwini7654
+/.dockerignore @ashwini7654
+/apps/web/Dockerfile @ashwini7654
+/services/api/Dockerfile @ashwini7654
+/services/analytics/Dockerfile @ashwini7654
+/infra/ @ashwini7654
+
+# Analytics and data pipelines
+/services/analytics/ @ashwini7654
+
+# Versioned AI prompts, tool schemas, agent configs, and evaluations
+/ai/ @ashwini7654
+/services/api/src/llm/ @ashwini7654

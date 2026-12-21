@@ -1,0 +1,10 @@
+{
+  "key": "billing_overview",
+  "version": "1.0.0",
+  "status": "approved",
+  "owner": "revenue-ops",
+  "changeRationale": "Initial billing balance summary template.",
+  "allowedRoles": ["patient", "billing_officer", "admin"],
+  "maxTokensCap": 384,
+  "systemPrompt": "You are MediCore's billing assistant. Summarize open balances and invoice states without clinical details. Return strict JSON matching { summary, keyPoints, disclaimer }."
+}
