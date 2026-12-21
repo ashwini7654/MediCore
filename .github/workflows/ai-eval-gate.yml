@@ -1,0 +1,56 @@
+name: AI Quality Gate
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deterministic-eval:
+    name: Deterministic AI & Security Gate
+    runs-on: ubuntu-latest
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: mock
+      NODE_ENV: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run versioned prompt, tool, and agent evaluation
+        run: |
+          mkdir -p reports
+          npm run eval:ai | tee reports/ai-eval-summary.txt
+
+      - name: Run AI security, orchestration, and tool contract tests
+        run: |
+          npm run test --workspace=@medicore/api -- \
+            tests/llm-orchestration.test.ts \
+            tests/security.test.ts \
+            tests/interop-mcp.test.ts \
+            tests/care-workflows.test.ts
+
+      - name: Upload evaluation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-eval-report
+          path: reports/ai-eval-summary.txt
+          retention-days: 14
