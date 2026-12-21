@@ -2,8 +2,25 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import {
+  SessionProvider,
+  type AssistantStreamer,
+} from "@/components/session-context";
+import type { Role } from "@/lib/types";
 
-export function Providers({ children }: { children: ReactNode }) {
+interface ProvidersProps {
+  children: ReactNode;
+  initialRole?: Role;
+  initialAiAvailable?: boolean;
+  assistantStreamer?: AssistantStreamer;
+}
+
+export function Providers({
+  children,
+  initialRole,
+  initialAiAvailable,
+  assistantStreamer,
+}: ProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -18,6 +35,14 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider
+        initialRole={initialRole}
+        initialAiAvailable={initialAiAvailable}
+        assistantStreamer={assistantStreamer}
+      >
+        {children}
+      </SessionProvider>
+    </QueryClientProvider>
   );
 }
