@@ -29,6 +29,9 @@ import {
 } from "./security/ai-guardrails.js";
 import { createAuthRouter } from "./security/auth-routes.js";
 import { TokenService } from "./security/tokens.js";
+import { CareWorkflowGraph } from "./workflows/agent-graph.js";
+import { CareWorkflowEngine } from "./workflows/engine.js";
+import { createWorkflowsRouter } from "./workflows/routes.js";
 
 const REQUEST_ID_HEADER = "x-request-id";
 
@@ -65,6 +68,8 @@ export function createApp(
       refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS,
     });
   const approvals = options.approvals ?? new ApprovalService();
+  const workflowEngine = new CareWorkflowEngine(store, audit);
+  const workflowGraph = new CareWorkflowGraph(store, audit, workflowEngine);
   const rateLimiter = new SlidingWindowRateLimiter(
     env.AI_RATE_LIMIT_MAX,
     env.AI_RATE_LIMIT_WINDOW_MS
@@ -146,6 +151,11 @@ export function createApp(
     "/assistant",
     requireActor,
     createAssistantRouter(store, orchestrator, audit, rateLimiter, approvals)
+  );
+  api.use(
+    "/workflows",
+    requireActor,
+    createWorkflowsRouter(workflowEngine, workflowGraph)
   );
   api.get(
     "/audit",
