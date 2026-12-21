@@ -12,6 +12,10 @@ import { createRequireActor, requireRoles } from "./core/auth.js";
 import { ApiError } from "./core/errors.js";
 import { parsePagination, sendList } from "./core/http.js";
 import { createSeedStore, type HospitalStore } from "./core/store.js";
+import { FhirExchangeClient } from "./interop/fhir.js";
+import { McpToolAdapter } from "./interop/mcp-tools.js";
+import { SandboxNotificationService } from "./interop/notifications.js";
+import { createInteropRouter } from "./interop/routes.js";
 import { createAssistantRouter } from "./llm/routes.js";
 import { LlmOrchestrator } from "./llm/service.js";
 import type { LlmProvider } from "./llm/types.js";
@@ -48,6 +52,8 @@ export interface CreateAppOptions {
   audit?: AuditLog;
   tokens?: TokenService;
   approvals?: ApprovalService;
+  fhirClient?: FhirExchangeClient;
+  notifications?: SandboxNotificationService;
   llmProvider?: LlmProvider;
   llmBaseBackoffMs?: number;
 }
@@ -70,6 +76,9 @@ export function createApp(
   const approvals = options.approvals ?? new ApprovalService();
   const workflowEngine = new CareWorkflowEngine(store, audit);
   const workflowGraph = new CareWorkflowGraph(store, audit, workflowEngine);
+  const fhirClient = options.fhirClient ?? new FhirExchangeClient();
+  const notifications = options.notifications ?? new SandboxNotificationService();
+  const mcpAdapter = new McpToolAdapter(store, audit, notifications);
   const rateLimiter = new SlidingWindowRateLimiter(
     env.AI_RATE_LIMIT_MAX,
     env.AI_RATE_LIMIT_WINDOW_MS
@@ -156,6 +165,11 @@ export function createApp(
     "/workflows",
     requireActor,
     createWorkflowsRouter(workflowEngine, workflowGraph)
+  );
+  api.use(
+    "/interop",
+    requireActor,
+    createInteropRouter(store, audit, fhirClient, notifications, mcpAdapter)
   );
   api.get(
     "/audit",
