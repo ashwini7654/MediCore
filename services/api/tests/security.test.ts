@@ -162,6 +162,28 @@ describe("RBAC, IDOR, and consent boundaries with JWT", () => {
       .get("/api/v1/patients/PAT-1004")
       .set("Authorization", `Bearer ${doctorToken}`);
     expect(revoked.status).toBe(403);
+
+    // Doctor blocked from unassigned patient (PAT-1003 belongs to DOC-3002)
+    const unassigned = await request(app)
+      .get("/api/v1/patients/PAT-1003")
+      .set("Authorization", `Bearer ${doctorToken}`);
+    expect(unassigned.status).toBe(403);
+
+    // Nurse (Cardiology) blocked from Internal Medicine patient
+    const nurseToken = (
+      await loginAs(app, "samira.khan@medicore.local")
+    ).body.data.accessToken as string;
+    const crossDept = await request(app)
+      .get("/api/v1/patients/PAT-1003")
+      .set("Authorization", `Bearer ${nurseToken}`);
+    expect(crossDept.status).toBe(403);
+
+    // Doctor blocked from ordering lab when consent is revoked
+    const labRevoked = await request(app)
+      .post("/api/v1/labs")
+      .set("Authorization", `Bearer ${doctorToken}`)
+      .send({ patientId: "PAT-1004", testName: "CBC" });
+    expect(labRevoked.status).toBe(403);
   });
 });
 

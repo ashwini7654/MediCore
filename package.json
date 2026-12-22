@@ -18,7 +18,8 @@
     "test:web": "npm run test --workspace=@medicore/web",
     "test:api": "npm run test --workspace=@medicore/api",
     "test:js": "npm run test:api && npm run test:web",
-    "eval:ai": "node ai/evals/run_eval.mjs"
+    "eval:ai": "node ai/evals/run_eval.mjs",
+    "db:provision": "npm run db:provision --workspace=@medicore/api"
   },
   "engines": {
     "node": ">=20.0.0",

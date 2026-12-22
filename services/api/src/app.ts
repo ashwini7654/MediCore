@@ -12,6 +12,8 @@ import { createRequireActor, requireRoles } from "./core/auth.js";
 import { ApiError } from "./core/errors.js";
 import { parsePagination, sendList } from "./core/http.js";
 import { createSeedStore, type HospitalStore } from "./core/store.js";
+import type { PostgresHandle } from "./db/client.js";
+import type { RedisHandle } from "./db/redis.js";
 import { FhirExchangeClient } from "./interop/fhir.js";
 import { McpToolAdapter } from "./interop/mcp-tools.js";
 import { SandboxNotificationService } from "./interop/notifications.js";
@@ -60,6 +62,8 @@ export interface CreateAppOptions {
   notifications?: SandboxNotificationService;
   llmProvider?: LlmProvider;
   llmBaseBackoffMs?: number;
+  postgres?: PostgresHandle;
+  redis?: RedisHandle;
 }
 
 export function createApp(
@@ -130,13 +134,23 @@ export function createApp(
     });
   });
 
-  app.get("/ready", (_req: Request, res: Response) => {
-    res.status(200).json({
-      status: "ready",
+  app.get("/ready", async (_req: Request, res: Response) => {
+    const checks: Record<string, string> = {
+      process: "ok",
+    };
+
+    if (options.postgres) {
+      checks.postgres = await options.postgres.checkReady();
+    }
+    if (options.redis) {
+      checks.redis = await options.redis.checkReady();
+    }
+
+    const healthy = Object.values(checks).every((value) => value === "ok");
+    res.status(healthy ? 200 : 503).json({
+      status: healthy ? "ready" : "not_ready",
       service: "medicore-api",
-      checks: {
-        process: "ok",
-      },
+      checks,
       timestamp: new Date().toISOString(),
     });
   });

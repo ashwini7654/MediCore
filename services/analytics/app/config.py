@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     analytics_log_level: str = "info"
     analytics_cors_origins: str = "http://localhost:3000,http://localhost:4000"
 
+    jwt_access_secret: str = "local-dev-access-secret-change-me"
+    allow_legacy_actor_headers: bool = True
+
     ai_enabled: bool = True
     ai_provider: str = "mock"
     ai_model: str = "medicore-mock-v1"

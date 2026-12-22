@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -87,13 +91,73 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _require_role(x_actor_role: str | None = Header(default=None)) -> str:
-    if not x_actor_role or x_actor_role.strip().lower() not in VALID_ROLES:
-        raise HTTPException(
-            status_code=401,
-            detail={"code": "UNAUTHORIZED", "message": "Valid caller role is required."},
-        )
-    return x_actor_role.strip().lower()
+def _b64url_decode(data: str) -> bytes:
+    padding = "=" * ((4 - len(data) % 4) % 4)
+    return base64.urlsafe_b64decode(data + padding)
+
+
+def _verify_hs256_jwt(token: str, secret: str) -> dict | None:
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    header, body, provided_sig = parts
+    signing_input = f"{header}.{body}".encode("utf-8")
+    digest = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    expected_sig = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    if not hmac.compare_digest(provided_sig, expected_sig):
+        return None
+    try:
+        payload = json.loads(_b64url_decode(body).decode("utf-8"))
+    except (ValueError, json.JSONDecodeError):
+        return None
+    exp = payload.get("exp")
+    if not isinstance(exp, (int, float)) or exp <= time.time():
+        return None
+    role = str(payload.get("role", "")).strip().lower()
+    if role not in VALID_ROLES:
+        return None
+    return payload
+
+
+def _build_require_role(settings: Settings):
+    legacy_allowed = settings.allow_legacy_actor_headers and settings.app_env not in {
+        "staging",
+        "production",
+    }
+
+    def _require_role(
+        authorization: str | None = Header(default=None),
+        x_actor_role: str | None = Header(default=None),
+    ) -> str:
+        if authorization:
+            if not authorization.startswith("Bearer "):
+                raise HTTPException(
+                    status_code=401,
+                    detail={"code": "UNAUTHORIZED", "message": "Invalid authorization header."},
+                )
+            token = authorization[len("Bearer ") :].strip()
+            payload = _verify_hs256_jwt(token, settings.jwt_access_secret)
+            if not payload:
+                raise HTTPException(
+                    status_code=401,
+                    detail={"code": "UNAUTHORIZED", "message": "Invalid or expired access token."},
+                )
+            return str(payload["role"]).strip().lower()
+
+        if not legacy_allowed:
+            raise HTTPException(
+                status_code=401,
+                detail={"code": "UNAUTHORIZED", "message": "Bearer access token is required."},
+            )
+
+        if not x_actor_role or x_actor_role.strip().lower() not in VALID_ROLES:
+            raise HTTPException(
+                status_code=401,
+                detail={"code": "UNAUTHORIZED", "message": "Valid caller role is required."},
+            )
+        return x_actor_role.strip().lower()
+
+    return _require_role
 
 
 def create_app(
@@ -133,6 +197,8 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    require_role = _build_require_role(active_settings)
 
     def get_analytics() -> AnalyticsService:
         return active_analytics
@@ -201,7 +267,7 @@ def create_app(
     )
     async def appointment_utilization(
         department: str | None = Query(default=None, max_length=64),
-        role: str = Depends(_require_role),
+        role: str = Depends(require_role),
         service: AnalyticsService = Depends(get_analytics),
     ) -> AppointmentUtilizationResponse:
         if role not in ANALYTICS_ALLOWED_ROLES:
@@ -218,7 +284,7 @@ def create_app(
     )
     async def appointment_wait_times(
         department: str | None = Query(default=None, max_length=64),
-        role: str = Depends(_require_role),
+        role: str = Depends(require_role),
         service: AnalyticsService = Depends(get_analytics),
     ) -> WaitTimeResponse:
         if role not in ANALYTICS_ALLOWED_ROLES:
@@ -235,7 +301,7 @@ def create_app(
     )
     async def lab_turnaround(
         test_name: str | None = Query(default=None, max_length=64),
-        role: str = Depends(_require_role),
+        role: str = Depends(require_role),
         service: AnalyticsService = Depends(get_analytics),
     ) -> LabTurnaroundResponse:
         if role not in {"doctor", "nurse", "lab_technician", "admin"}:
@@ -251,7 +317,7 @@ def create_app(
         tags=["analytics"],
     )
     async def population_report(
-        role: str = Depends(_require_role),
+        role: str = Depends(require_role),
         service: AnalyticsService = Depends(get_analytics),
     ) -> PopulationReportResponse:
         if role not in POPULATION_ALLOWED_ROLES:
@@ -269,7 +335,7 @@ def create_app(
     async def retrieval_query(
         body: RetrievalQueryRequest,
         request: Request,
-        role: str = Depends(_require_role),
+        role: str = Depends(require_role),
         x_actor_id: str | None = Header(default=None),
         service: GroundedRetrievalService = Depends(get_retrieval),
     ) -> RetrievalQueryResponse:

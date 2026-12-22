@@ -1,5 +1,12 @@
-import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import { z } from "zod";
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+// Load repo-root .env first (for npm workspaces), then local .env if present
+dotenv.config({ path: path.resolve(currentDir, "../../../../.env") });
+dotenv.config();
 
 const booleanFromEnv = z
   .union([z.boolean(), z.string()])
@@ -35,6 +42,9 @@ const envSchema = z.object({
     .max(2592000)
     .default(604800),
   ALLOW_LEGACY_ACTOR_HEADERS: booleanFromEnv.default(true),
+  STORE_DRIVER: z.enum(["memory", "postgres"]).default("memory"),
+  DATABASE_URL: z.string().default(""),
+  REDIS_URL: z.string().default(""),
   AI_ENABLED: booleanFromEnv.default(false),
   AI_PROVIDER: z.enum(["mock", "openai_compatible"]).default("mock"),
   AI_API_BASE_URL: z.string().default(""),

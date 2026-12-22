@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "./api-client";
+import { getStoredAccessToken } from "./auth-client";
 import {
   APPOINTMENTS,
   AUDIT_ENTRIES,
@@ -12,6 +14,7 @@ import {
   PRESCRIPTIONS,
   STAFF,
 } from "./data";
+import { webEnv } from "./env";
 import {
   canAccessModule,
   filterAppointmentsForSession,
@@ -21,12 +24,35 @@ import {
   filterPatientsForSession,
   filterPrescriptionsForSession,
 } from "./permissions";
-import type { UserSession } from "./types";
+import type { PatientRecord, UserSession } from "./types";
+
+function buildAuthHeaders(session: UserSession) {
+  const token = getStoredAccessToken();
+  if (token) {
+    return { accessToken: token };
+  }
+  return {
+    headers: {
+      "x-actor-id": session.userId,
+      "x-actor-role": session.role,
+      "x-actor-department": session.department,
+    },
+  };
+}
 
 export function usePatientsQuery(session: UserSession) {
   return useQuery({
     queryKey: ["patients", session.role, session.userId],
-    queryFn: () => filterPatientsForSession(session, PATIENTS),
+    queryFn: async () => {
+      if (webEnv.useLiveApi) {
+        const res = await apiFetch<{ data: PatientRecord[] }>(
+          "/api/v1/patients",
+          buildAuthHeaders(session)
+        );
+        return res.data;
+      }
+      return filterPatientsForSession(session, PATIENTS);
+    },
     enabled: canAccessModule(session.role, "patients"),
   });
 }

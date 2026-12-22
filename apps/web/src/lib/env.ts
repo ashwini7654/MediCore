@@ -4,4 +4,5 @@ export const webEnv = {
   analyticsUrl:
     process.env.NEXT_PUBLIC_ANALYTICS_URL ?? "http://localhost:8000",
   aiEnabled: process.env.NEXT_PUBLIC_AI_ENABLED !== "false",
+  useLiveApi: process.env.NEXT_PUBLIC_USE_LIVE_API === "true",
 } as const;

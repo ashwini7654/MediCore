@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AuditLog } from "../core/audit.js";
 import { getActor, requireRoles } from "../core/auth.js";
-import { badRequest, notFound } from "../core/errors.js";
+import { badRequest, forbidden, notFound } from "../core/errors.js";
 import { getRequestId, parsePagination, sendData, sendList } from "../core/http.js";
 import type { HospitalStore } from "../core/store.js";
 import { validateBody } from "../core/validate.js";
@@ -60,6 +60,20 @@ export function createLabsRouter(store: HospitalStore, audit: AuditLog) {
 
     if (!patient) {
       throw notFound("Patient record not found.");
+    }
+
+    if (patient.consentStatus === "revoked") {
+      audit.record({
+        requestId: getRequestId(res),
+        actorId: actor.userId,
+        actorRole: actor.role,
+        action: "CREATE_LAB_ORDER",
+        resourceType: "lab_order",
+        resourceId: patient.id,
+        outcome: "denied",
+        reason: "consent_revoked",
+      });
+      throw forbidden("Cannot create lab order when patient consent is revoked.");
     }
 
     const now = new Date().toISOString();

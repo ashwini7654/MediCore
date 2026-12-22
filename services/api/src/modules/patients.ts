@@ -95,6 +95,40 @@ export function createPatientsRouter(store: HospitalStore, audit: AuditLog) {
       }
 
       if (
+        actor.role === "doctor" &&
+        patient.primaryDoctorId !== actor.userId
+      ) {
+        audit.record({
+          requestId: getRequestId(res),
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "READ_PATIENT",
+          resourceType: "patient",
+          resourceId: patient.id,
+          outcome: "denied",
+          reason: "not_assigned_provider",
+        });
+        throw forbidden("Doctors may only access assigned patients.");
+      }
+
+      if (
+        actor.role === "nurse" &&
+        patient.department !== actor.department
+      ) {
+        audit.record({
+          requestId: getRequestId(res),
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "READ_PATIENT",
+          resourceType: "patient",
+          resourceId: patient.id,
+          outcome: "denied",
+          reason: "cross_department_access",
+        });
+        throw forbidden("Nurses may only access patients in their department.");
+      }
+
+      if (
         (actor.role === "doctor" || actor.role === "nurse") &&
         patient.consentStatus === "revoked"
       ) {
