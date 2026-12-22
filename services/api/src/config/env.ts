@@ -1,5 +1,12 @@
-import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import { z } from "zod";
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+// Load repo-root .env first (for npm workspaces), then local .env if present
+dotenv.config({ path: path.resolve(currentDir, "../../../../.env") });
+dotenv.config();
 
 const booleanFromEnv = z
   .union([z.boolean(), z.string()])

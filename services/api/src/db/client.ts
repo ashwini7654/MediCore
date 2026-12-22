@@ -10,12 +10,34 @@ export interface PostgresHandle {
   close: () => Promise<void>;
 }
 
+function shouldUseSsl(databaseUrl: string): boolean {
+  return (
+    databaseUrl.includes("sslmode=require") ||
+    databaseUrl.includes(".rds.amazonaws.com") ||
+    process.env.DATABASE_SSL === "true"
+  );
+}
+
+function sanitizeSslConnectionString(databaseUrl: string): string {
+  try {
+    const parsed = new URL(databaseUrl);
+    parsed.searchParams.delete("sslmode");
+    return parsed.toString();
+  } catch {
+    return databaseUrl;
+  }
+}
+
 export function createPostgresHandle(databaseUrl: string): PostgresHandle {
+  const useSsl = shouldUseSsl(databaseUrl);
   const pool = new Pool({
-    connectionString: databaseUrl,
+    connectionString: useSsl
+      ? sanitizeSslConnectionString(databaseUrl)
+      : databaseUrl,
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     max: 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 10_000,
   });
 
   async function checkReady(): Promise<"ok" | "error"> {
