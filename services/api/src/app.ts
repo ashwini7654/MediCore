@@ -22,6 +22,10 @@ import type { LlmProvider } from "./llm/types.js";
 import { createAppointmentsRouter } from "./modules/appointments.js";
 import { createBillingRouter } from "./modules/billing.js";
 import { createConsentsRouter } from "./modules/consents.js";
+import {
+  createDashboardRouter,
+  createDepartmentsRouter,
+} from "./modules/dashboard.js";
 import { createEncountersRouter } from "./modules/encounters.js";
 import { createLabsRouter } from "./modules/labs.js";
 import { createPatientsRouter } from "./modules/patients.js";
@@ -147,7 +151,9 @@ export function createApp(
   });
 
   const api = express.Router();
-  api.use("/auth", createAuthRouter(tokens, audit, requireActor));
+  api.use("/auth", createAuthRouter(tokens, audit, requireActor, store));
+  api.use("/departments", createDepartmentsRouter(store));
+  api.use("/dashboard", requireActor, createDashboardRouter(store, audit));
   api.use("/patients", requireActor, createPatientsRouter(store, audit));
   api.use("/schedules", requireActor, createSchedulesRouter(store, audit));
   api.use("/appointments", requireActor, createAppointmentsRouter(store, audit));

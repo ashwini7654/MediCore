@@ -8,6 +8,7 @@ import type { Role } from "@/lib/types";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/workspace",
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 function renderWorkspace(initialRole: Role) {

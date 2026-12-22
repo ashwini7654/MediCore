@@ -6,6 +6,7 @@ import {
   SessionProvider,
   type AssistantStreamer,
 } from "@/components/session-context";
+import { ToastProvider } from "@/components/toast-provider";
 import type { Role } from "@/lib/types";
 
 interface ProvidersProps {
@@ -26,7 +27,7 @@ export function Providers({
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
+            staleTime: 20_000,
             retry: 1,
             refetchOnWindowFocus: false,
           },
@@ -36,13 +37,15 @@ export function Providers({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionProvider
-        initialRole={initialRole}
-        initialAiAvailable={initialAiAvailable}
-        assistantStreamer={assistantStreamer}
-      >
-        {children}
-      </SessionProvider>
+      <ToastProvider>
+        <SessionProvider
+          initialRole={initialRole}
+          initialAiAvailable={initialAiAvailable}
+          assistantStreamer={assistantStreamer}
+        >
+          {children}
+        </SessionProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

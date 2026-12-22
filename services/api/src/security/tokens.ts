@@ -7,6 +7,7 @@ export interface AuthUserRecord {
   name: string;
   role: Role;
   department: string;
+  phone?: string;
   tenantId: string;
   patientId?: string;
   passwordHash: string;
@@ -192,6 +193,62 @@ export class TokenService {
 
   getUserById(userId: string): AuthUserRecord | undefined {
     return this.usersById.get(userId);
+  }
+
+  getUserByEmail(email: string): AuthUserRecord | undefined {
+    return this.usersByEmail.get(email.trim().toLowerCase());
+  }
+
+  registerUser(input: {
+    email: string;
+    name: string;
+    password: string;
+    role?: Role;
+    department?: string;
+    phone?: string;
+    tenantId?: string;
+    patientId?: string;
+  }): AuthUserRecord | null {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    if (this.usersByEmail.has(normalizedEmail)) {
+      return null;
+    }
+
+    const role: Role = input.role ?? "patient";
+    const idPrefix = role === "patient" ? "PAT" : role === "doctor" ? "DOC" : "USR";
+    const id = `${idPrefix}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+    const record: AuthUserRecord = {
+      id,
+      email: normalizedEmail,
+      name: input.name.trim(),
+      role,
+      department: input.department?.trim() || (role === "patient" ? "Outpatient" : "General"),
+      phone: input.phone?.trim() || undefined,
+      tenantId: input.tenantId ?? "tenant-default",
+      patientId: role === "patient" ? (input.patientId ?? id) : undefined,
+      passwordHash: hashPassword(input.password),
+    };
+
+    this.usersByEmail.set(normalizedEmail, record);
+    this.usersById.set(record.id, record);
+    return record;
+  }
+
+  updateUserProfile(
+    userId: string,
+    updates: { name?: string; phone?: string }
+  ): AuthUserRecord | null {
+    const user = this.usersById.get(userId);
+    if (!user) {
+      return null;
+    }
+    if (updates.name !== undefined && updates.name.trim().length >= 2) {
+      user.name = updates.name.trim();
+    }
+    if (updates.phone !== undefined) {
+      user.phone = updates.phone.trim();
+    }
+    return user;
   }
 
   issueTokenPair(

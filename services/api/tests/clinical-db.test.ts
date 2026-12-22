@@ -21,6 +21,7 @@ describe("PostgreSQL schema migrations", () => {
     expect(migrations.map((m) => m.name)).toEqual([
       "V1__clinical_core.sql",
       "V2__pgvector_retrieval.sql",
+      "V3__auth_accounts.sql",
     ]);
 
     const combinedSql = migrations.map((m) => m.sql).join("\n");
@@ -45,6 +46,8 @@ describe("PostgreSQL schema migrations", () => {
       "llm_request_metadata",
       "knowledge_documents",
       "knowledge_chunks",
+      "user_accounts",
+      "refresh_tokens",
     ];
 
     for (const table of expectedTables) {
