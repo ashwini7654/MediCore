@@ -159,6 +159,34 @@ export function createAppointmentsRouter(
         throw forbidden("Patients may only update their own appointments.");
       }
 
+      if (actor.role === "doctor" && appointment.doctorId !== actor.userId) {
+        audit.record({
+          requestId: getRequestId(res),
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "UPDATE_APPOINTMENT_STATUS",
+          resourceType: "appointment",
+          resourceId: appointment.id,
+          outcome: "denied",
+          reason: "not_assigned_provider",
+        });
+        throw forbidden("Doctors may only update their own appointments.");
+      }
+
+      if (actor.role === "nurse" && appointment.department !== actor.department) {
+        audit.record({
+          requestId: getRequestId(res),
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "UPDATE_APPOINTMENT_STATUS",
+          resourceType: "appointment",
+          resourceId: appointment.id,
+          outcome: "denied",
+          reason: "cross_department_access",
+        });
+        throw forbidden("Nurses may only update appointments in their department.");
+      }
+
       const body = validateBody(updateStatusSchema, req);
       if (actor.role === "patient" && body.status !== "cancelled") {
         throw forbidden("Patients may only cancel their own appointments.");

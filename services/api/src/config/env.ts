@@ -35,6 +35,9 @@ const envSchema = z.object({
     .max(2592000)
     .default(604800),
   ALLOW_LEGACY_ACTOR_HEADERS: booleanFromEnv.default(true),
+  STORE_DRIVER: z.enum(["memory", "postgres"]).default("memory"),
+  DATABASE_URL: z.string().default(""),
+  REDIS_URL: z.string().default(""),
   AI_ENABLED: booleanFromEnv.default(false),
   AI_PROVIDER: z.enum(["mock", "openai_compatible"]).default("mock"),
   AI_API_BASE_URL: z.string().default(""),

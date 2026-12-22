@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import time
 
 import httpx
 import pytest
@@ -204,5 +209,69 @@ def test_ai_disabled_returns_graceful_evidence_only_fallback() -> None:
             assert body["fallback_used"] is True
             assert body["generated"] is False
             assert len(body["verified_evidence"]) >= 1
+
+    asyncio.run(_run())
+
+
+def _mint_test_hs256_jwt(payload: dict, secret: str) -> str:
+    def _b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+    header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}).encode("utf-8"))
+    body = _b64(json.dumps(payload).encode("utf-8"))
+    sig = _b64(hmac.new(secret.encode("utf-8"), f"{header}.{body}".encode("utf-8"), hashlib.sha256).digest())
+    return f"{header}.{body}.{sig}"
+
+
+def test_production_enforces_bearer_jwt_and_blocks_legacy_headers() -> None:
+    secret = "test-shared-secret-min-16-chars"
+
+    async def _run() -> None:
+        app = create_app(
+            Settings(
+                app_env="production",
+                jwt_access_secret=secret,
+                allow_legacy_actor_headers=False,
+            )
+        )
+        async with make_async_client(app) as client:
+            # Legacy header rejected in production
+            legacy = await client.get(
+                "/api/v1/analytics/appointments/utilization",
+                headers={"X-Actor-Role": "admin"},
+            )
+            assert legacy.status_code == 401
+
+            # Invalid signature rejected
+            bad_token = _mint_test_hs256_jwt(
+                {"sub": "ADM-1", "role": "admin", "exp": int(time.time()) + 300},
+                "wrong-secret-min-16-chars",
+            )
+            bad = await client.get(
+                "/api/v1/analytics/appointments/utilization",
+                headers={"Authorization": f"Bearer {bad_token}"},
+            )
+            assert bad.status_code == 401
+
+            # Valid JWT accepted and role enforced
+            good_token = _mint_test_hs256_jwt(
+                {"sub": "DOC-3001", "role": "doctor", "exp": int(time.time()) + 300},
+                secret,
+            )
+            ok = await client.get(
+                "/api/v1/analytics/appointments/utilization",
+                headers={"Authorization": f"Bearer {good_token}"},
+            )
+            assert ok.status_code == 200
+
+            patient_token = _mint_test_hs256_jwt(
+                {"sub": "PAT-1001", "role": "patient", "exp": int(time.time()) + 300},
+                secret,
+            )
+            denied = await client.get(
+                "/api/v1/analytics/population",
+                headers={"Authorization": f"Bearer {patient_token}"},
+            )
+            assert denied.status_code == 403
 
     asyncio.run(_run())
