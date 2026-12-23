@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS user_accounts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
-  FOREIGN KEY (tenant_id, patient_id) REFERENCES patients(tenant_id, id) ON DELETE SET NULL
+  FOREIGN KEY (tenant_id, patient_id) REFERENCES patients(tenant_id, id) ON DELETE SET NULL (patient_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_accounts_email ON user_accounts(lower(email));

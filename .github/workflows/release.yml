@@ -10,8 +10,8 @@ on:
         required: true
         type: choice
         options:
-          - staging
           - production
+          - staging
       run_live_smoke:
         description: Run optional live-provider AI smoke test
         required: false
@@ -21,21 +21,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   prepare-release:
     name: Prepare Release
     runs-on: ubuntu-latest
     outputs:
-      environment: ${{ inputs.target_environment || 'staging' }}
+      environment: ${{ inputs.target_environment || 'production' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify Compose configuration
-        run: docker compose config --quiet
+      - name: Verify Compose configurations
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Record release metadata
-        run: echo "Preparing release commit ${{ github.sha }} for ${{ inputs.target_environment || 'staging' }}"
+        run: echo "Preparing release commit ${{ github.sha }} for ${{ inputs.target_environment || 'production' }}"
 
   deploy-staging:
     name: Deploy Staging
@@ -49,8 +55,8 @@ jobs:
 
       - name: Verify staging readiness
         run: |
-          echo "Staging deployment gate approved for ${{ github.sha }}"
-          echo "Apply database migrations, verify /health and /ready probes, then promote."
+          echo "Staging validation complete for ${{ github.sha }}"
+          echo "Promote to production via workflow_dispatch or push to main."
 
   deploy-production:
     name: Deploy Production
@@ -62,10 +68,87 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify production readiness
+      - name: Validate deployment secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
-          echo "Production deployment gate approved for ${{ github.sha }}"
-          echo "Ensure verified backups, HTTPS termination, and AI rollback flags are configured."
+          missing=""
+          [ -z "$DEPLOY_HOST" ] && missing="$missing DEPLOY_HOST"
+          [ -z "$DEPLOY_USER" ] && missing="$missing DEPLOY_USER"
+          [ -z "$DEPLOY_SSH_KEY" ] && missing="$missing DEPLOY_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Actions secret(s):$missing"
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync code to production server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          rsync -az --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude 'node_modules' \
+            --exclude '.venv' \
+            --exclude '.next' \
+            --exclude 'dist' \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude '3rd.docx' \
+            --exclude '__pycache__' \
+            --exclude '.pytest_cache' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            ./ "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/medicore/"
+
+      - name: Rebuild and restart production containers
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" '
+            set -euo pipefail
+            cd /opt/medicore
+            test -f .env || { echo "Missing /opt/medicore/.env on server"; exit 1; }
+            docker compose -f docker-compose.prod.yml up -d --build
+            docker image prune -f
+          '
+
+      - name: Verify production health and readiness
+        run: |
+          for url in "https://medicore.gatego.in/health" "https://medicore.gatego.in/ready" "https://medicore.gatego.in/"; do
+            ok=0
+            for attempt in $(seq 1 12); do
+              code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "$url" || true)
+              if [ "$code" = "200" ]; then
+                echo "OK $url -> HTTP $code"
+                ok=1
+                break
+              fi
+              echo "Attempt $attempt: $url -> HTTP $code; retrying in 5s..."
+              sleep 5
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Health check failed for $url"
+              exit 1
+            fi
+          done
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
 
   live-provider-smoke:
     name: Optional Live Provider Smoke Test
